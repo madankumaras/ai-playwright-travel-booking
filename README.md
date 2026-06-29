@@ -400,12 +400,3 @@ See [LICENSE](LICENSE) file for details.
 
 ---
 
-<div align="center">
-
-**Built for interview preparation by TheActualEngineeringProjects**
-
-[Documentation](docs/) | [Issues](https://github.com/yourusername/qa-ai-playwright-travel-booking-test/issues) | [Contributing](CONTRIBUTING.md)
-
-⭐ Star this repo if you find it helpful for your QA automation journey!
-
-</div>
