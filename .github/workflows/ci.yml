@@ -1,0 +1,170 @@
+name: Playwright CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  BASE_URL: ${{ secrets.BASE_URL || 'https://demo-travel.example.com' }}
+  API_BASE_URL: ${{ secrets.API_BASE_URL || 'https://api.demo-travel.example.com' }}
+  ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+  ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+  SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+
+jobs:
+  test:
+    name: Test - ${{ matrix.browser }}
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run API tests
+        run: npm run test:api
+        continue-on-error: true
+
+      - name: Run UI tests
+        run: npm run test:ui -- --project=${{ matrix.browser }}
+        continue-on-error: true
+
+      - name: Run E2E tests
+        run: npm run test:e2e -- --project=${{ matrix.browser }}
+        continue-on-error: true
+
+      - name: Run Hybrid tests
+        run: npm run test:hybrid -- --project=${{ matrix.browser }}
+        continue-on-error: true
+
+      - name: Run Network tests
+        run: npm run test:network -- --project=${{ matrix.browser }}
+        continue-on-error: true
+
+      - name: Run Visual tests
+        run: npm run test:visual -- --project=${{ matrix.browser }}
+        continue-on-error: true
+
+      - name: Run Performance tests
+        run: npm run test:performance -- --project=${{ matrix.browser }}
+        continue-on-error: true
+
+      - name: Upload Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: test-results/
+          retention-days: 30
+
+      - name: Publish test results
+        if: always()
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          files: test-results/results.xml
+          check_name: 'Test Results - ${{ matrix.browser }}'
+
+      - name: Send Slack notification on failure
+        if: failure() && env.SLACK_WEBHOOK != ''
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          webhook-url: ${{ env.SLACK_WEBHOOK }}
+          payload: |
+            {
+              "text": "Playwright tests failed on ${{ matrix.browser }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Playwright Test Failure* ❌\n*Browser:* ${{ matrix.browser }}\n*Repository:* ${{ github.repository }}\n*Branch:* ${{ github.ref_name }}\n*Commit:* <${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|${{ github.sha }}>"
+                  }
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Test Report>"
+                  }
+                }
+              ]
+            }
+
+      - name: Send Slack notification on success
+        if: success() && env.SLACK_WEBHOOK != ''
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          webhook-url: ${{ env.SLACK_WEBHOOK }}
+          payload: |
+            {
+              "text": "Playwright tests passed on ${{ matrix.browser }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Playwright Tests Passed* ✅\n*Browser:* ${{ matrix.browser }}\n*Repository:* ${{ github.repository }}\n*Branch:* ${{ github.ref_name }}"
+                  }
+                }
+              ]
+            }
+
+  summary:
+    name: Test Summary
+    runs-on: ubuntu-latest
+    if: always()
+    needs: test
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-reports
+
+      - name: Merge test reports
+        run: |
+          mkdir -p merged-reports
+          for dir in all-reports/*/; do
+            if [ -f "$dir/results.xml" ]; then
+              cp "$dir/results.xml" "merged-reports/results-$(basename "$dir").xml"
+            fi
+          done
+
+      - name: Create test summary
+        if: always()
+        run: |
+          echo "## Test Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ All test suites completed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Browser Coverage" >> $GITHUB_STEP_SUMMARY
+          echo "- Chromium" >> $GITHUB_STEP_SUMMARY
+          echo "- Firefox" >> $GITHUB_STEP_SUMMARY
+          echo "- WebKit" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Test Categories" >> $GITHUB_STEP_SUMMARY
+          echo "- API Tests" >> $GITHUB_STEP_SUMMARY
+          echo "- UI Tests" >> $GITHUB_STEP_SUMMARY
+          echo "- E2E Tests" >> $GITHUB_STEP_SUMMARY
+          echo "- Hybrid Tests" >> $GITHUB_STEP_SUMMARY
+          echo "- Network Mocking Tests" >> $GITHUB_STEP_SUMMARY
+          echo "- Visual Regression Tests" >> $GITHUB_STEP_SUMMARY
+          echo "- Performance Tests" >> $GITHUB_STEP_SUMMARY

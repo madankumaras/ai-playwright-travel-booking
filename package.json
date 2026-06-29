@@ -1,0 +1,40 @@
+{
+  "name": "qa-ai-playwright-travel-booking-test",
+  "version": "1.0.0",
+  "description": "AI-powered Playwright TypeScript test suite for travel booking platforms — flight search, hotel booking, payment flows, AI failure analysis & CI/CD",
+  "author": "TheActualEngineeringProjects",
+  "license": "ISC",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test tests/api/",
+    "test:ui": "playwright test tests/ui/",
+    "test:e2e": "playwright test tests/e2e/",
+    "test:hybrid": "playwright test tests/hybrid/",
+    "test:network": "playwright test tests/network/",
+    "test:visual": "playwright test tests/visual/",
+    "test:performance": "playwright test tests/performance/",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "test:mobile": "playwright test --project='Mobile Chrome'",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "test:ci": "CI=true playwright test",
+    "report": "playwright show-report",
+    "install:browsers": "playwright install --with-deps",
+    "lint": "eslint . --ext .ts",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^9.0.0",
+    "@playwright/test": "^1.48.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.0",
+    "pino": "^9.0.0"
+  }
+}
